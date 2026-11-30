@@ -4,6 +4,7 @@ import { asList, extractErrorMessage, financeApi } from '../../api/financeApi';
 export default function RefundRequestForm({
   initialApprovalId = '',
   semester = '',
+  showHistory = true,
   onSubmitted = null,
 }) {
   const fileInputRef = useRef(null);
@@ -12,6 +13,12 @@ export default function RefundRequestForm({
   const [lookupResult, setLookupResult] = useState(null);
   const [lookingUp, setLookingUp] = useState(false);
 
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [refundMethod, setRefundMethod] = useState('zelle');
+  const [refundMethodDetails, setRefundMethodDetails] = useState('');
   const [amountClaimed, setAmountClaimed] = useState('');
   const [amountTouched, setAmountTouched] = useState(false);
   const [comments, setComments] = useState('');
@@ -25,6 +32,7 @@ export default function RefundRequestForm({
   const [success, setSuccess] = useState('');
 
   const refreshRefunds = async () => {
+    if (!showHistory) return;
     try {
       const res = await financeApi.listRefundRequests(semester ? { semester } : {});
       setMyRefunds(asList(res));
@@ -36,6 +44,7 @@ export default function RefundRequestForm({
   };
 
   useEffect(() => {
+    if (!showHistory) return undefined;
     let active = true;
     financeApi
       .listRefundRequests(semester ? { semester } : {})
@@ -53,7 +62,7 @@ export default function RefundRequestForm({
     return () => {
       active = false;
     };
-  }, [semester]);
+  }, [semester, showHistory]);
 
   useEffect(() => {
     const trimmed = approvalId.trim();
@@ -138,6 +147,12 @@ export default function RefundRequestForm({
 
     const formData = new FormData();
     formData.append('approval_id', approvalId.trim());
+    formData.append('first_name', firstName.trim());
+    formData.append('last_name', lastName.trim());
+    formData.append('email', email.trim());
+    formData.append('phone_number', phoneNumber.trim());
+    formData.append('refund_method', refundMethod);
+    formData.append('refund_method_details', refundMethodDetails.trim());
     if (amountClaimed.trim()) {
       formData.append('amount_claimed', amountClaimed.trim());
     }
@@ -154,6 +169,12 @@ export default function RefundRequestForm({
       );
       setApprovalId('');
       setLookupResult(null);
+      setFirstName('');
+      setLastName('');
+      setEmail('');
+      setPhoneNumber('');
+      setRefundMethod('zelle');
+      setRefundMethodDetails('');
       setAmountClaimed('');
       setAmountTouched(false);
       setComments('');
@@ -213,6 +234,92 @@ export default function RefundRequestForm({
                 setAmountTouched(true);
                 setAmountClaimed(e.target.value);
               }}
+              required
+            />
+          </div>
+
+          <div className="sac-field">
+            <label htmlFor="ref-first-name">First Name *</label>
+            <input
+              id="ref-first-name"
+              type="text"
+              placeholder="e.g. Maya"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="sac-field">
+            <label htmlFor="ref-last-name">Last Name *</label>
+            <input
+              id="ref-last-name"
+              type="text"
+              placeholder="e.g. Patel"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="sac-field">
+            <label htmlFor="ref-email">Email Address *</label>
+            <input
+              id="ref-email"
+              type="email"
+              placeholder="netid@utdallas.edu"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="sac-field">
+            <label htmlFor="ref-phone">Phone Number *</label>
+            <input
+              id="ref-phone"
+              type="tel"
+              placeholder="e.g. 972-555-0192"
+              value={phoneNumber}
+              onChange={(e) => setPhoneNumber(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="sac-field">
+            <label htmlFor="ref-method">Preferred Refund Method *</label>
+            <select
+              id="ref-method"
+              value={refundMethod}
+              onChange={(e) => setRefundMethod(e.target.value)}
+              required
+            >
+              <option value="zelle">Zelle</option>
+              <option value="venmo">Venmo</option>
+              <option value="misc">Misc</option>
+            </select>
+          </div>
+
+          <div className="sac-field">
+            <label htmlFor="ref-method-details">
+              {refundMethod === 'venmo'
+                ? 'Venmo Handle *'
+                : refundMethod === 'zelle'
+                  ? 'Zelle Phone or Email *'
+                  : 'Specify Refund Method & Details *'}
+            </label>
+            <input
+              id="ref-method-details"
+              type="text"
+              placeholder={
+                refundMethod === 'venmo'
+                  ? 'e.g. @maya-patel'
+                  : refundMethod === 'zelle'
+                    ? 'e.g. 972-555-0192 or netid@utdallas.edu'
+                    : 'Specify payout method and account details'
+              }
+              value={refundMethodDetails}
+              onChange={(e) => setRefundMethodDetails(e.target.value)}
               required
             />
           </div>
@@ -308,6 +415,7 @@ export default function RefundRequestForm({
       </form>
 
       {/* Member's Refund History */}
+      {showHistory && (
       <div className="sac-panel">
         <div
           style={{
@@ -379,6 +487,7 @@ export default function RefundRequestForm({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

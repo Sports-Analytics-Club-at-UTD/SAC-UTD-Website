@@ -29,15 +29,28 @@ export default function Login() {
         body: JSON.stringify(credentials)
       });
 
-      const data = await response.json();
+      const rawText = await response.text();
+      let data = {};
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          data = {};
+        }
+      }
 
       if (response.ok && data.token) {
         localStorage.setItem('sac_auth_token', data.token);
         setStatus({ type: '', message: '' });
         navigate('/');
       } else {
-        // Change this line in your handleLogin catch/else block:
-      setStatus({ type: 'error', message: data.non_field_errors?.[0] || data.detail || JSON.stringify(data) });
+        setStatus({
+          type: 'error',
+          message:
+            data.non_field_errors?.[0] ||
+            data.detail ||
+            `Login failed (HTTP ${response.status}). Please try again.`,
+        });
       }
     } catch (err) {
       setStatus({ type: 'error', message: 'Network error connecting to the backend.' });

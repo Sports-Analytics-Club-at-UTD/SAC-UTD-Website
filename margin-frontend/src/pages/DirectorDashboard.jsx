@@ -4,6 +4,7 @@ import { extractErrorMessage, financeApi } from '../api/financeApi';
 import EventRequestForm from '../components/director/EventRequestForm';
 import FundingRequestForm from '../components/finance/FundingRequestForm';
 import RefundRequestForm from '../components/finance/RefundRequestForm';
+import { isDirector as hasDirectorAccess, isExec } from '../utils/permissions';
 import '../styles/financePortal.css';
 
 const DIRECTOR_LINKS = [
@@ -28,9 +29,9 @@ const DIRECTOR_LINKS = [
     to: '/marketing',
   },
   {
-    title: 'Secretary Portal',
-    description: 'Approve pending member signups and manage club roles.',
-    to: '/secretary',
+    title: 'Executive',
+    description: 'Approve pending member signups and manage club roles and permission tags.',
+    to: '/exec',
   },
   {
     title: 'Finance Dashboard',
@@ -90,13 +91,13 @@ export default function DirectorDashboard() {
     setSearchParams(next, { replace: true });
   };
 
-  const isDirector = Boolean(user && (user.is_superuser || user.is_director));
+  const isDirector = hasDirectorAccess(user);
 
   const roleBadgeLabel = user?.is_superuser
     ? 'ACCESS: SUPERUSER'
-    : user?.role === 'exec'
+    : isExec(user)
       ? 'ACCESS: EXEC · ALL SECTIONS'
-      : `ACCESS: ${(user?.role_display || 'DIRECTOR').toUpperCase()}`;
+      : `ACCESS: ${(user?.tags?.length ? user.tags.join(' · ') : user?.role_display || 'DIRECTOR').toUpperCase()}`;
 
   return (
     <div className="sac-portal">
@@ -195,9 +196,9 @@ export default function DirectorDashboard() {
                   </button>
                 </div>
 
-                {activeForm === 'funding' && <FundingRequestForm user={user} />}
-                {activeForm === 'refund' && <RefundRequestForm />}
-                {activeForm === 'event' && <EventRequestForm user={user} />}
+                {activeForm === 'funding' && <FundingRequestForm user={user} showHistory={false} />}
+                {activeForm === 'refund' && <RefundRequestForm showHistory={false} />}
+                {activeForm === 'event' && <EventRequestForm user={user} showHistory={false} />}
               </>
             )}
 

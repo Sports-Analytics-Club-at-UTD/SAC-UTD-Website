@@ -94,16 +94,22 @@ a { color: inherit; text-decoration: none; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 68px;
+  gap: 20px;
+  min-height: 68px;
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
+  white-space: nowrap;
   font-family: var(--font-display);
-  font-size: 30px;
+  font-size: 26px;
   letter-spacing: 0.5px;
   line-height: 1;
+}
+.brand img {
+  flex-shrink: 0;
 }
 .brand-mark {
   width: 12px;
@@ -119,14 +125,19 @@ a { color: inherit; text-decoration: none; }
   color: var(--text-dim);
   letter-spacing: 1.5px;
   font-style: normal;
-  margin-top: -2px;
+  white-space: nowrap;
+  margin-top: 2px;
 }
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 34px;
+  gap: 18px;
   font-size: 14px;
   color: var(--text-dim);
+}
+.nav-links a,
+.nav-links button {
+  white-space: nowrap;
 }
 .nav-links a:not(.nav-cta) { 
   position: relative; 

@@ -30,16 +30,11 @@ def accessible_sections(user):
     """
     The actual IAM decision, in one place. Both PortalAccessView (nav)
     and PortalDashboardView (data) call this so they can never disagree
-    about what a given user is allowed to see — there's exactly one
-    function that decides, not two copies of the same logic drifting
-    apart over time.
+    about what a given user is allowed to see.
     """
-    if user.is_superuser or user.role == Role.EXEC:
+    if user.is_exec:
         return list(SECTION_ROLES.keys())
-    for section, role in SECTION_ROLES.items():
-        if user.role == role:
-            return [section]
-    return []
+    return [sec for sec in SECTION_ROLES if user.can_access_team(sec)]
 
 
 class PortalAccessView(views.APIView):

@@ -8,7 +8,7 @@ const CLASSIFICATION_OPTIONS = [
   { value: 'projects', label: 'Projects' },
 ];
 
-export default function EventRequestForm({ user }) {
+export default function EventRequestForm({ user, showHistory = true }) {
   const [name, setName] = useState('');
   const [classification, setClassification] = useState('workshop');
   const [date, setDate] = useState('');
@@ -28,6 +28,7 @@ export default function EventRequestForm({ user }) {
   const [success, setSuccess] = useState('');
 
   const refreshEvents = async () => {
+    if (!showHistory) return;
     try {
       const res = await financeApi.getEvents();
       setEvents(asList(res));
@@ -39,6 +40,7 @@ export default function EventRequestForm({ user }) {
   };
 
   useEffect(() => {
+    if (!showHistory) return undefined;
     let active = true;
     financeApi
       .getEvents()
@@ -54,7 +56,7 @@ export default function EventRequestForm({ user }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [showHistory]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -243,6 +245,7 @@ export default function EventRequestForm({ user }) {
         </div>
       </form>
 
+      {showHistory && (
       <div className="sac-panel">
         <div
           style={{
@@ -305,6 +308,7 @@ export default function EventRequestForm({ user }) {
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

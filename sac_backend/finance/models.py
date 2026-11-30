@@ -281,15 +281,35 @@ class RefundRequest(TimeStampedModel):
         REIMBURSED = "reimbursed", "Reimbursed"
         REJECTED = "rejected", "Rejected"
 
+    class RefundMethod(models.TextChoices):
+        VENMO = "venmo", "Venmo"
+        ZELLE = "zelle", "Zelle"
+        MISC = "misc", "Misc"
+
     funding_request = models.ForeignKey(
-        FundingRequest, on_delete=models.PROTECT, related_name="refund_requests"
+        FundingRequest,
+        on_delete=models.PROTECT,
+        related_name="refund_requests",
+        null=True,
+        blank=True,
     )
-    approval_id_entered = models.CharField(max_length=32)
+    approval_id_entered = models.CharField(max_length=32, blank=True)
     requester = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="refund_requests",
     )
+    first_name = models.CharField(max_length=100, blank=True)
+    last_name = models.CharField(max_length=100, blank=True)
+    email = models.EmailField(blank=True)
+    phone_number = models.CharField(max_length=32, blank=True)
+    refund_method = models.CharField(
+        max_length=20,
+        choices=RefundMethod.choices,
+        default=RefundMethod.ZELLE,
+        blank=True,
+    )
+    refund_method_details = models.CharField(max_length=255, blank=True)
     amount_claimed = models.DecimalField(max_digits=10, decimal_places=2)
 
     receipt_storage_path = models.CharField(max_length=500)

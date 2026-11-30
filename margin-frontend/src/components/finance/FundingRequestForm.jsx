@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { asList, extractErrorMessage, financeApi } from '../../api/financeApi';
 import { createEmptyLineItem } from '../../utils/financeLineItems';
-import { SAMPLE_EVENTS } from '../../utils/sampleEvents';
 import LineItemGrid from './LineItemGrid';
 
 const SCOPE_OPTIONS = [
@@ -18,7 +17,7 @@ const CLASSIFICATION_OPTIONS = [
   { value: 'projects', label: 'Projects' },
 ];
 
-export default function FundingRequestForm({ user, semester = '' }) {
+export default function FundingRequestForm({ user, semester = '', showHistory = true }) {
   const [title, setTitle] = useState('');
   const [scope, setScope] = useState('specific_event');
   const [selectedEventKey, setSelectedEventKey] = useState('');
@@ -47,6 +46,7 @@ export default function FundingRequestForm({ user, semester = '' }) {
   const [success, setSuccess] = useState('');
 
   const loadData = async () => {
+    if (!showHistory) return;
     setLoadingRequests(true);
     try {
       const [eventsRes, reqsRes] = await Promise.all([
@@ -66,12 +66,12 @@ export default function FundingRequestForm({ user, semester = '' }) {
     let active = true;
     Promise.all([
       financeApi.getEvents().catch(() => []),
-      financeApi.listFundingRequests(semester ? { semester } : {}),
+      showHistory ? financeApi.listFundingRequests(semester ? { semester } : {}) : Promise.resolve([]),
     ])
       .then(([eventsRes, reqsRes]) => {
         if (!active) return;
         setEvents(asList(eventsRes));
-        setMyRequests(asList(reqsRes));
+        if (showHistory) setMyRequests(asList(reqsRes));
       })
       .catch((err) => {
         if (!active) return;
@@ -83,34 +83,12 @@ export default function FundingRequestForm({ user, semester = '' }) {
     return () => {
       active = false;
     };
-  }, [semester]);
+  }, [semester, showHistory]);
 
   const handleEventImport = (selectedKey) => {
     setSelectedEventKey(selectedKey);
     if (!selectedKey) {
       setEventId('');
-      return;
-    }
-
-    const sampleMatch = SAMPLE_EVENTS.find((ev) => ev.id === selectedKey);
-    if (sampleMatch) {
-      setEventId('');
-      setEventName(sampleMatch.name);
-      setEventClassification(sampleMatch.classification);
-      setRoomNumber(sampleMatch.room_number);
-      setReservationId(sampleMatch.reservation_id);
-      setEventDate(sampleMatch.date);
-      setEventStartTime(sampleMatch.start_time);
-      setEventEndTime(sampleMatch.end_time);
-      setEventLead(sampleMatch.event_lead);
-      setEventLeadEmail(sampleMatch.event_lead_email);
-      setEventEstimatedAttendance(
-        sampleMatch.estimated_attendance != null ? String(sampleMatch.estimated_attendance) : ''
-      );
-      setEventDescription(sampleMatch.description);
-      if (!title.trim()) {
-        setTitle(`${sampleMatch.name} Funding`);
-      }
       return;
     }
 
@@ -286,23 +264,12 @@ export default function FundingRequestForm({ user, semester = '' }) {
                 value={selectedEventKey}
                 onChange={(e) => handleEventImport(e.target.value)}
               >
-                <option value="">— Select a live or sample event to import —</option>
-                {events.length > 0 && (
-                  <optgroup label="Events Dashboard — Live">
-                    {events.map((ev) => (
-                      <option key={`db-${ev.id}`} value={String(ev.id)}>
-                        Live Event · {ev.name} — {ev.date}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                <optgroup label="Sample Events">
-                  {SAMPLE_EVENTS.map((ev) => (
-                    <option key={ev.id} value={ev.id}>
-                      {ev.source_label} · {ev.name} — {ev.date}
-                    </option>
-                  ))}
-                </optgroup>
+                <option value="">— Select an event from Events Dashboard —</option>
+                {events.map((ev) => (
+                  <option key={`db-${ev.id}`} value={String(ev.id)}>
+                    {ev.name} — {ev.date}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -465,6 +432,7 @@ export default function FundingRequestForm({ user, semester = '' }) {
       </form>
 
       {/* Requester's own submitted requests */}
+      {showHistory && (
       <div className="sac-panel">
         <div
           style={{
@@ -580,6 +548,7 @@ export default function FundingRequestForm({ user, semester = '' }) {
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

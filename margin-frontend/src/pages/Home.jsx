@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BASE_URL } from '../config';
+import { canAccessTeam, isDirector, isExec } from '../utils/permissions';
 
 export default function Home() {
   const [isNavOpen, setIsNavOpen] = useState(false);
@@ -26,7 +27,7 @@ export default function Home() {
       .then(data => {
         if (data.id) setUserProfile(data);
       })
-      .catch(err => console.log("Session cleared or invalid token."));
+      .catch(() => console.log("Session cleared or invalid token."));
     }
 
     // Fetch approved media for the homepage scroller
@@ -153,35 +154,29 @@ export default function Home() {
               <>
                 <Link to="/events" onClick={() => setIsNavOpen(false)}>Events</Link>
                 <Link to="/projects" onClick={() => setIsNavOpen(false)}>Projects</Link>
-                {(userProfile.is_director || userProfile.is_superuser) && (
+                {isDirector(userProfile) && (
                   <Link to="/director" style={{ color: 'var(--accent)' }} onClick={() => setIsNavOpen(false)}>
                     Director Hub
                   </Link>
                 )}
                 <Link
                   to="/finance"
-                  style={
-                    userProfile.role === 'director_finance' ||
-                    userProfile.role === 'exec' ||
-                    userProfile.is_superuser
-                      ? { color: 'var(--accent)' }
-                      : undefined
-                  }
+                  style={canAccessTeam(userProfile, 'finance') ? { color: 'var(--accent)' } : undefined}
                   onClick={() => setIsNavOpen(false)}
                 >
                   Finance
                 </Link>
 
-                {(userProfile.role === 'exec' || userProfile.role === 'director_rnd' || userProfile.role === 'officer_rnd' || userProfile.is_superuser) && (
+                {canAccessTeam(userProfile, 'rnd') && (
                   <Link to="/Rnd" style={{ color: 'var(--accent)' }} onClick={() => setIsNavOpen(false)}>
                     R&D Portal
                   </Link>
                 )}
-                {(userProfile.role === 'director_marketing' || userProfile.role === 'exec') && (
+                {canAccessTeam(userProfile, 'marketing') && (
                   <Link to="/marketing" style={{ color: 'var(--accent)' }} onClick={() => setIsNavOpen(false)}>Marketing</Link>
                 )}
-                {(userProfile.role === 'director_secretary' || userProfile.role === 'exec') && (
-                  <Link to="/secretary" style={{ color: 'var(--accent)' }} onClick={() => setIsNavOpen(false)}>Secretary</Link>
+                {isExec(userProfile) && (
+                  <Link to="/exec" style={{ color: 'var(--accent)' }} onClick={() => setIsNavOpen(false)}>Executive</Link>
                 )}
 
                 <button onClick={handleLogout} className="nav-cta" style={{ display: 'inline-flex' }}>

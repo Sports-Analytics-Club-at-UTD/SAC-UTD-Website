@@ -40,6 +40,7 @@ from .serializers import (
     FundingRequestItemSerializer,
     FundingRequestSerializer,
     FundingWorkflowUpdateSerializer,
+    RefundLinkSerializer,
     RefundRequestSerializer,
     RefundStatusUpdateSerializer,
     SemesterBudgetSerializer,
@@ -65,7 +66,7 @@ def _is_finance_director(user) -> bool:
     return bool(
         user
         and user.is_authenticated
-        and (user.is_superuser or user.role in (Role.DIRECTOR_FINANCE, Role.EXEC))
+        and user.can_access_team("finance")
     )
 
 
@@ -164,7 +165,17 @@ class FundingRequestViewSet(viewsets.ModelViewSet):
 
     serializer_class = FundingRequestSerializer
     permission_classes = [permissions.IsAuthenticated]
-    http_method_names = ["get", "post", "patch", "head", "options"]
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def get_permissions(self):
+        if self.action == "destroy":
+            return [permissions.IsAuthenticated(), IsFinanceDirector()]
+        return super().get_permissions()
+
+    def perform_destroy(self, instance):
+        with transaction.atomic():
+            instance.refund_requests.all().delete()
+            instance.delete()
 
     def get_queryset(self):
         qs = (
@@ -546,7 +557,12 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
     serializer_class = RefundRequestSerializer
     permission_classes = [permissions.IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
-    http_method_names = ["get", "post", "patch", "head", "options"]
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def get_permissions(self):
+        if self.action == "destroy":
+            return [permissions.IsAuthenticated(), IsFinanceDirector()]
+        return super().get_permissions()
 
     def get_queryset(self):
         qs = (
@@ -565,6 +581,8 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
         status_filter = self.request.query_params.get("status")
         if status_filter:
             qs = qs.filter(status=status_filter)
+        if self.request.query_params.get("unlinked") == "true":
+            qs = qs.filter(funding_request__isnull=True)
         semester = (self.request.query_params.get("semester") or "").strip()
         if semester:
             start_d, end_d = parse_semester_filter(semester)
@@ -629,10 +647,20 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
         else:
             amount_claimed = funding_request.total_amount
 
+        refund_method = (request.data.get("refund_method") or RefundRequest.RefundMethod.ZELLE).strip().lower()
+        if refund_method not in RefundRequest.RefundMethod.values:
+            raise ValidationError({"refund_method": "Invalid refund method. Choose venmo, zelle, or misc."})
+
         refund = RefundRequest.objects.create(
             funding_request=funding_request,
             approval_id_entered=funding_request.approval_id,
             requester=request.user,
+            first_name=(request.data.get("first_name") or "").strip(),
+            last_name=(request.data.get("last_name") or "").strip(),
+            email=(request.data.get("email") or "").strip(),
+            phone_number=(request.data.get("phone_number") or "").strip(),
+            refund_method=refund_method,
+            refund_method_details=(request.data.get("refund_method_details") or "").strip(),
             amount_claimed=amount_claimed,
             receipt_storage_path=upload_meta["storage_path"],
             receipt_original_filename=upload_meta["original_filename"],
@@ -699,6 +727,23 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
         refund.reviewed_by = request.user
         refund.reviewed_at = timezone.now()
         refund.save()
+        return Response(self.get_serializer(refund).data)
+
+    @action(
+        detail=True,
+        methods=["patch"],
+        url_path="link",
+        permission_classes=[IsFinanceDirector],
+    )
+    def link(self, request, pk=None):
+        refund = self.get_object()
+        ser = RefundLinkSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        fr = ser.validated_data["funding_request_id"]
+        refund.funding_request = fr
+        if fr is not None and fr.approval_id:
+            refund.approval_id_entered = fr.approval_id
+        refund.save(update_fields=["funding_request", "approval_id_entered", "updated_at"])
         return Response(self.get_serializer(refund).data)
 
 

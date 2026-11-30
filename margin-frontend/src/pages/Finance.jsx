@@ -5,6 +5,7 @@ import CostAnalyticsDashboard from '../components/finance/CostAnalyticsDashboard
 import GlobalBudgetPanel from '../components/finance/GlobalBudgetPanel';
 import UnifiedRequestsHub from '../components/finance/UnifiedRequestsHub';
 import { SEMESTER_OPTIONS, getCurrentSemesterKey } from '../utils/semesters';
+import { canAccessTeam, isExec } from '../utils/permissions';
 import '../styles/financePortal.css';
 
 export default function Finance() {
@@ -36,9 +37,7 @@ export default function Finance() {
       .finally(() => setLoading(false));
   }, [navigate]);
 
-  const isFinanceDirector = Boolean(
-    user && (user.is_superuser || user.role === 'director_finance' || user.role === 'exec')
-  );
+  const isFinanceDirector = canAccessTeam(user, 'finance');
 
   const rawTab = searchParams.get('tab') || '';
   const normalizedTab = rawTab === 'review' || rawTab === 'refunds' ? 'requests' : rawTab;
@@ -69,10 +68,10 @@ export default function Finance() {
 
   const roleBadgeLabel = user?.is_superuser
     ? 'ACCESS: SUPERUSER'
-    : user?.role === 'exec'
+    : isExec(user)
       ? 'ACCESS: EXEC · ALL SECTIONS'
-      : user?.role === 'director_finance'
-        ? 'ACCESS: FINANCE DIRECTOR'
+      : isFinanceDirector
+        ? 'ACCESS: FINANCE TEAM'
         : `ACCESS: ${(user?.role_display || 'MEMBER').toUpperCase()}`;
 
   return (

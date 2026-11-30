@@ -100,3 +100,41 @@ class RefundRequestTests(APITestCase):
             self.assertEqual(status_resp.status_code, 200)
             self.assertEqual(status_resp.data["status"], RefundRequest.Status.REIMBURSED)
             self.assertEqual(status_resp.data["director_notes"], "Zelle sent")
+
+    def test_director_can_link_existing_refund_to_existing_funding_request(self):
+        target_fr = FundingRequest.objects.create(
+            requester=self.member,
+            title="Target Approved Request",
+            scope=FundingRequest.Scope.MISCELLANEOUS,
+            status=FundingRequest.Status.APPROVED,
+            funding_source=FundingRequest.FundingSource.CLUB_FUNDS,
+            approval_id="SAC-2026-TRG999",
+        )
+        refund = RefundRequest.objects.create(
+            funding_request=self.approved_fr,
+            approval_id_entered=self.approved_fr.approval_id,
+            requester=self.member,
+            amount_claimed=Decimal("25.00"),
+            receipt_storage_path="local://r.png",
+            receipt_original_filename="r.png",
+        )
+
+        # Member cannot link refunds
+        self.client.force_authenticate(user=self.member)
+        forbidden = self.client.patch(
+            f"/api/finance/refund-requests/{refund.id}/link/",
+            {"funding_request_id": target_fr.id},
+            format="json",
+        )
+        self.assertEqual(forbidden.status_code, 403)
+
+        # Director links existing refund to target funding request
+        self.client.force_authenticate(user=self.director)
+        ok = self.client.patch(
+            f"/api/finance/refund-requests/{refund.id}/link/",
+            {"funding_request_id": target_fr.id},
+            format="json",
+        )
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.data["funding_request"], target_fr.id)
+        self.assertEqual(ok.data["approval_id_entered"], "SAC-2026-TRG999")

@@ -1,59 +1,66 @@
-import { useEffect, useRef, useState } from 'react';
-import { extractErrorMessage, financeApi } from '../../api/financeApi';
+import { useEffect, useState } from 'react';
+import { asList, extractErrorMessage, financeApi } from '../../api/financeApi';
 
 export default function AttachRefundModal({ fundingRequest, onClose, onSuccess }) {
-  const fileInputRef = useRef(null);
-  const [amountClaimed, setAmountClaimed] = useState(
-    String(fundingRequest.total_amount || '0.00')
-  );
-  const [comments, setComments] = useState('');
-  const [receiptFile, setReceiptFile] = useState(null);
-  const [previewUrl, setPreviewUrl] = useState('');
+  const [allRefunds, setAllRefunds] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [selectedRefundId, setSelectedRefundId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
+    let active = true;
+    financeApi
+      .listRefundRequests()
+      .then((res) => {
+        if (!active) return;
+        const list = asList(res).filter(
+          (r) => r.funding_request !== fundingRequest.id
+        );
+        setAllRefunds(list);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(extractErrorMessage(err, 'Failed to load existing refund requests.'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      active = false;
     };
-  }, [previewUrl]);
+  }, [fundingRequest.id]);
 
-  const handleFileChange = (e) => {
-    const file = e.target.files?.[0] || null;
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setReceiptFile(file);
-    if (file && file.type.startsWith('image/')) {
-      setPreviewUrl(URL.createObjectURL(file));
-    } else {
-      setPreviewUrl('');
-    }
-  };
+  const query = search.trim().toLowerCase();
+  const filteredRefunds = query
+    ? allRefunds.filter((r) => {
+        const name = `${r.first_name || ''} ${r.last_name || ''} ${r.requester_username || ''}`.toLowerCase();
+        const email = (r.email || '').toLowerCase();
+        const approval = (r.approval_id_entered || '').toLowerCase();
+        const title = (r.funding_request_summary?.title || '').toLowerCase();
+        return (
+          name.includes(query) ||
+          email.includes(query) ||
+          approval.includes(query) ||
+          title.includes(query)
+        );
+      })
+    : allRefunds;
 
-  const handleSubmit = async (e) => {
+  const handleLink = async (e) => {
     e.preventDefault();
-    setError('');
-    if (!receiptFile) {
-      setError('Please upload a receipt image or PDF.');
+    if (!selectedRefundId) {
+      setError('Select a pre-existing refund request to link.');
       return;
     }
-
-    const formData = new FormData();
-    formData.append('funding_request_id', String(fundingRequest.id));
-    if (fundingRequest.approval_id) {
-      formData.append('approval_id', fundingRequest.approval_id);
-    }
-    if (amountClaimed.trim()) {
-      formData.append('amount_claimed', amountClaimed.trim());
-    }
-    formData.append('comments', comments.trim());
-    formData.append('receipt', receiptFile);
-
+    setError('');
     setSubmitting(true);
     try {
-      await financeApi.createRefundRequest(formData);
+      await financeApi.linkRefundRequest(selectedRefundId, fundingRequest.id);
       onSuccess();
     } catch (err) {
-      setError(extractErrorMessage(err, 'Failed to attach refund request.'));
+      setError(extractErrorMessage(err, 'Failed to link refund request.'));
     } finally {
       setSubmitting(false);
     }
@@ -61,10 +68,10 @@ export default function AttachRefundModal({ fundingRequest, onClose, onSuccess }
 
   return (
     <div className="sac-modal-backdrop" role="dialog" aria-modal="true">
-      <div className="sac-modal">
+      <div className="sac-modal wide">
         <div className="sac-modal-header">
           <div>
-            <div className="sac-eyebrow">Attach Officer Refund Request</div>
+            <div className="sac-eyebrow">Link Pre-Existing Refund Request</div>
             <h3 className="sac-heading-md">{fundingRequest.title}</h3>
           </div>
           <button type="button" className="sac-btn sac-btn-ghost sac-btn-sm" onClick={onClose}>
@@ -72,95 +79,114 @@ export default function AttachRefundModal({ fundingRequest, onClose, onSuccess }
           </button>
         </div>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleLink} style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           <div className="sac-modal-body">
             {error && <div className="sac-banner sac-banner-error">{error}</div>}
 
             <p className="sac-muted" style={{ marginTop: 0 }}>
-              Approval ID: <strong className="sac-mono">{fundingRequest.approval_id}</strong> ·
-              Approved Total:{' '}
+              Target Funding Request:{' '}
+              <strong className="sac-mono">{fundingRequest.approval_id || `#${fundingRequest.id}`}</strong>{' '}
+              · Approved Total:{' '}
               <strong className="sac-mono" style={{ color: 'var(--sac-orange-400)' }}>
                 ${Number(fundingRequest.total_amount).toFixed(2)}
               </strong>
             </p>
 
             <div className="sac-field">
-              <label htmlFor="att-ref-amount">Amount Claimed *</label>
+              <label htmlFor="link-ref-search">Search Existing Refund Requests</label>
               <input
-                id="att-ref-amount"
-                type="number"
-                step="0.01"
-                min="0.01"
-                className="sac-mono"
-                value={amountClaimed}
-                onChange={(e) => setAmountClaimed(e.target.value)}
-                required
+                id="link-ref-search"
+                type="text"
+                placeholder="Filter by recipient name, email, approval ID, or linked request..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
               />
             </div>
 
-            <div className="sac-field">
-              <label htmlFor="att-ref-file">Receipt Image or PDF *</label>
-              <input
-                ref={fileInputRef}
-                id="att-ref-file"
-                type="file"
-                accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf"
-                style={{ display: 'none' }}
-                onChange={handleFileChange}
-              />
-              <div
-                className="sac-dropzone"
-                role="button"
-                tabIndex={0}
-                onClick={() => fileInputRef.current?.click()}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    fileInputRef.current?.click();
-                  }
-                }}
-              >
-                <div style={{ fontWeight: 600 }}>
-                  {receiptFile ? receiptFile.name : 'Click to upload receipt'}
-                </div>
-                <div className="sac-muted" style={{ fontSize: 12 }}>
-                  PNG, JPG, WEBP, or PDF up to 10 MB
-                </div>
+            {loading ? (
+              <p className="sac-muted">Loading existing refund requests...</p>
+            ) : filteredRefunds.length === 0 ? (
+              <p className="sac-muted">
+                No other pre-existing refund requests available to link. Submit new refund requests
+                from the General Director Dashboard.
+              </p>
+            ) : (
+              <div className="sac-table-wrap">
+                <table className="sac-data-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: 36 }} />
+                      <th>Recipient</th>
+                      <th>Payout Method</th>
+                      <th style={{ textAlign: 'right' }}>Amount</th>
+                      <th>Status</th>
+                      <th>Currently Linked To</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredRefunds.map((ref) => {
+                      const isSelected = selectedRefundId === ref.id;
+                      const recipient =
+                        ref.first_name || ref.last_name
+                          ? `${ref.first_name} ${ref.last_name}`.trim()
+                          : ref.requester_username;
+                      return (
+                        <tr
+                          key={ref.id}
+                          onClick={() => setSelectedRefundId(ref.id)}
+                          style={{
+                            cursor: 'pointer',
+                            background: isSelected ? 'rgba(232, 114, 12, 0.1)' : undefined,
+                          }}
+                        >
+                          <td>
+                            <input
+                              type="radio"
+                              name="selected_refund"
+                              checked={isSelected}
+                              onChange={() => setSelectedRefundId(ref.id)}
+                            />
+                          </td>
+                          <td>
+                            <div style={{ fontWeight: 600 }}>{recipient}</div>
+                            <div className="sac-muted" style={{ fontSize: 12 }}>
+                              {ref.email || ref.receipt_original_filename}
+                            </div>
+                          </td>
+                          <td style={{ fontSize: 13 }}>
+                            <span style={{ textTransform: 'uppercase', fontWeight: 600 }}>
+                              {ref.refund_method || 'zelle'}
+                            </span>
+                            {ref.refund_method_details ? ` · ${ref.refund_method_details}` : ''}
+                          </td>
+                          <td className="sac-mono" style={{ textAlign: 'right' }}>
+                            ${Number(ref.amount_claimed).toFixed(2)}
+                          </td>
+                          <td>
+                            <span className={`sac-pill sac-pill-${ref.status}`}>{ref.status}</span>
+                          </td>
+                          <td className="sac-muted" style={{ fontSize: 12 }}>
+                            {ref.funding_request_summary?.title || 'Unlinked'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
-              {previewUrl && (
-                <div style={{ marginTop: 10 }}>
-                  <img
-                    src={previewUrl}
-                    alt="Receipt preview"
-                    style={{
-                      maxHeight: 200,
-                      maxWidth: '100%',
-                      borderRadius: 'var(--sac-radius-sm)',
-                      border: '1px solid var(--sac-line)',
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-
-            <div className="sac-field" style={{ marginBottom: 0 }}>
-              <label htmlFor="att-ref-comments">Purchase Notes / Payment Handle</label>
-              <textarea
-                id="att-ref-comments"
-                rows={2}
-                placeholder="e.g. Paid at Costco, Zelle netid@utdallas.edu"
-                value={comments}
-                onChange={(e) => setComments(e.target.value)}
-              />
-            </div>
+            )}
           </div>
 
           <div className="sac-modal-footer">
             <button type="button" className="sac-btn sac-btn-ghost" onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" className="sac-btn sac-btn-primary" disabled={submitting}>
-              {submitting ? 'Submitting...' : 'Submit Refund Request'}
+            <button
+              type="submit"
+              className="sac-btn sac-btn-primary"
+              disabled={submitting || !selectedRefundId}
+            >
+              {submitting ? 'Linking...' : 'Link Refund Request'}
             </button>
           </div>
         </form>

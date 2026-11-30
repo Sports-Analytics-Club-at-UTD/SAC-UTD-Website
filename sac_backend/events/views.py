@@ -25,8 +25,7 @@ class IsEventsDirectorOrReadOnly(permissions.BasePermission):
             return True
         user = request.user
         return bool(
-            user.is_authenticated
-            and (user.is_superuser or user.role in (Role.DIRECTOR_EVENTS, Role.EXEC))
+            user.is_authenticated and user.can_access_team("events")
         )
 
 

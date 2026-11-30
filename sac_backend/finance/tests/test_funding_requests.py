@@ -330,3 +330,32 @@ class FundingRequestWorkflowTests(APITestCase):
         )
         self.assertEqual(bought_resp.status_code, 200)
         self.assertTrue(bought_resp.data["items_bought"])
+
+    def test_director_can_delete_funding_request_even_with_attached_refund(self):
+        from finance.models import RefundRequest
+
+        create_resp = self._create_event_request("Delete Me Request")
+        fr_id = create_resp.data["id"]
+        fr = FundingRequest.objects.get(pk=fr_id)
+        RefundRequest.objects.create(
+            funding_request=fr,
+            approval_id_entered="SAC-2026-DEL1",
+            requester=self.member,
+            amount_claimed=Decimal("10.00"),
+            receipt_storage_path="local://del.png",
+            receipt_original_filename="del.png",
+        )
+
+        # Member cannot delete
+        self._auth(self.member)
+        self.assertEqual(
+            self.client.delete(f"/api/finance/funding-requests/{fr_id}/").status_code,
+            403,
+        )
+
+        # Finance Director can delete
+        self._auth(self.director)
+        del_resp = self.client.delete(f"/api/finance/funding-requests/{fr_id}/")
+        self.assertEqual(del_resp.status_code, 204)
+        self.assertFalse(FundingRequest.objects.filter(pk=fr_id).exists())
+        self.assertEqual(RefundRequest.objects.count(), 0)

@@ -19,6 +19,7 @@ function App() {
         <Route path="/portal" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/secretary" element={<Secretary />} />
+        <Route path="/exec" element={<Secretary />} />
         <Route path="/events" element={<Events />} />
         <Route path="/marketing" element={<Marketing />} />
         <Route path="/projects" element={<Projects />} />

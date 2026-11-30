@@ -123,6 +123,32 @@ export default function UnifiedRequestsHub({
     }
   };
 
+  const handleDeleteFundingRequest = async (reqItem) => {
+    if (!window.confirm(`Delete funding request "${reqItem.title}"? This cannot be undone.`)) {
+      return;
+    }
+    setError('');
+    try {
+      await financeApi.deleteFundingRequest(reqItem.id);
+      await loadAll();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to delete funding request.'));
+    }
+  };
+
+  const handleDeleteRefundRequest = async (refundItem) => {
+    if (!window.confirm('Delete this refund request? This cannot be undone.')) {
+      return;
+    }
+    setError('');
+    try {
+      await financeApi.deleteRefundRequest(refundItem.id);
+      await loadAll();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to delete refund request.'));
+    }
+  };
+
   const openReceiptReview = async (refund, fundingRequest) => {
     setReceiptModal({
       refund,
@@ -680,6 +706,15 @@ export default function UnifiedRequestsHub({
                             {req.club_refunded ? 'Club Refunded ✓' : 'Mark Club Refunded'}
                           </button>
                         )}
+
+                      <button
+                        type="button"
+                        className="sac-btn sac-btn-danger sac-btn-sm"
+                        style={{ marginLeft: 'auto' }}
+                        onClick={() => handleDeleteFundingRequest(req)}
+                      >
+                        Delete Request
+                      </button>
                     </div>
                   )}
 
@@ -704,13 +739,15 @@ export default function UnifiedRequestsHub({
                         <span className="sac-eyebrow">
                           Officer Refund Requests · {attachedRefunds.length}
                         </span>
-                        <button
-                          type="button"
-                          className="sac-btn sac-btn-ghost sac-btn-sm"
-                          onClick={() => setAttachTarget(req)}
-                        >
-                          + Add Refund Request
-                        </button>
+                        {isFinanceDirector && (
+                          <button
+                            type="button"
+                            className="sac-btn sac-btn-ghost sac-btn-sm"
+                            onClick={() => setAttachTarget(req)}
+                          >
+                            + Link Existing Refund
+                          </button>
+                        )}
                       </div>
 
                       {attachedRefunds.length > 0 && (
@@ -719,6 +756,8 @@ export default function UnifiedRequestsHub({
                             <thead>
                               <tr>
                                 <th>Requester</th>
+                                <th>Contact</th>
+                                <th>Payout Method</th>
                                 <th style={{ textAlign: 'right' }}>Amount</th>
                                 <th>Status</th>
                                 <th>Comments / Notes</th>
@@ -728,7 +767,20 @@ export default function UnifiedRequestsHub({
                             <tbody>
                               {attachedRefunds.map((ref) => (
                                 <tr key={ref.id}>
-                                  <td>{ref.requester_username}</td>
+                                  <td>
+                                    {ref.first_name || ref.last_name
+                                      ? `${ref.first_name} ${ref.last_name}`.trim()
+                                      : ref.requester_username}
+                                  </td>
+                                  <td className="sac-muted" style={{ fontSize: 12 }}>
+                                    {[ref.email, ref.phone_number].filter(Boolean).join(' · ') || '—'}
+                                  </td>
+                                  <td style={{ fontSize: 13 }}>
+                                    <span style={{ textTransform: 'uppercase', fontWeight: 600 }}>
+                                      {ref.refund_method || 'zelle'}
+                                    </span>
+                                    {ref.refund_method_details ? ` · ${ref.refund_method_details}` : ''}
+                                  </td>
                                   <td className="sac-mono" style={{ textAlign: 'right' }}>
                                     ${Number(ref.amount_claimed).toFixed(2)}
                                   </td>
@@ -741,13 +793,24 @@ export default function UnifiedRequestsHub({
                                     {ref.director_notes || ref.comments || '—'}
                                   </td>
                                   <td>
-                                    <button
-                                      type="button"
-                                      className="sac-btn sac-btn-ghost sac-btn-sm"
-                                      onClick={() => openReceiptReview(ref, req)}
-                                    >
-                                      {isFinanceDirector ? 'Review Receipt' : 'View Receipt'}
-                                    </button>
+                                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                      <button
+                                        type="button"
+                                        className="sac-btn sac-btn-ghost sac-btn-sm"
+                                        onClick={() => openReceiptReview(ref, req)}
+                                      >
+                                        {isFinanceDirector ? 'Review Receipt' : 'View Receipt'}
+                                      </button>
+                                      {isFinanceDirector && (
+                                        <button
+                                          type="button"
+                                          className="sac-btn sac-btn-danger sac-btn-sm"
+                                          onClick={() => handleDeleteRefundRequest(ref)}
+                                        >
+                                          Delete
+                                        </button>
+                                      )}
+                                    </div>
                                   </td>
                                 </tr>
                               ))}
@@ -909,6 +972,42 @@ export default function UnifiedRequestsHub({
                     <strong className="sac-mono">
                       ${Number(receiptModal.fundingRequest?.total_amount || 0).toFixed(2)}
                     </strong>
+                  </div>
+
+                  <div
+                    className="sac-muted"
+                    style={{
+                      fontSize: 13,
+                      marginBottom: 12,
+                      padding: 10,
+                      background: 'var(--sac-void)',
+                      border: '1px solid var(--sac-line)',
+                      borderRadius: 'var(--sac-radius-sm)',
+                    }}
+                  >
+                    <div>
+                      <strong>Recipient:</strong>{' '}
+                      {receiptModal.refund.first_name || receiptModal.refund.last_name
+                        ? `${receiptModal.refund.first_name} ${receiptModal.refund.last_name}`.trim()
+                        : receiptModal.refund.requester_username}
+                    </div>
+                    {(receiptModal.refund.email || receiptModal.refund.phone_number) && (
+                      <div style={{ marginTop: 4 }}>
+                        <strong>Contact:</strong>{' '}
+                        {[receiptModal.refund.email, receiptModal.refund.phone_number]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </div>
+                    )}
+                    <div style={{ marginTop: 4 }}>
+                      <strong>Payout Method:</strong>{' '}
+                      <span style={{ textTransform: 'uppercase' }}>
+                        {receiptModal.refund.refund_method || 'zelle'}
+                      </span>
+                      {receiptModal.refund.refund_method_details
+                        ? ` · ${receiptModal.refund.refund_method_details}`
+                        : ''}
+                    </div>
                   </div>
 
                   {receiptModal.refund.comments && (

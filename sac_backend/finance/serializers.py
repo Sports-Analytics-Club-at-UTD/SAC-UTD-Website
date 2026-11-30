@@ -105,6 +105,12 @@ class AttachedRefundSerializer(serializers.ModelSerializer):
             "approval_id_entered",
             "requester",
             "requester_username",
+            "first_name",
+            "last_name",
+            "email",
+            "phone_number",
+            "refund_method",
+            "refund_method_details",
             "amount_claimed",
             "receipt_original_filename",
             "receipt_content_type",
@@ -331,6 +337,12 @@ class RefundRequestSerializer(serializers.ModelSerializer):
             "approval_id_entered",
             "requester",
             "requester_username",
+            "first_name",
+            "last_name",
+            "email",
+            "phone_number",
+            "refund_method",
+            "refund_method_details",
             "amount_claimed",
             "receipt_original_filename",
             "receipt_content_type",
@@ -346,6 +358,8 @@ class RefundRequestSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_funding_request_summary(self, obj):
+        if not obj.funding_request_id:
+            return None
         fr = obj.funding_request
         return {
             "id": fr.id,
@@ -363,6 +377,12 @@ class RefundRequestSerializer(serializers.ModelSerializer):
 class RefundStatusUpdateSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=RefundRequest.Status.choices, required=True)
     director_notes = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class RefundLinkSerializer(serializers.Serializer):
+    funding_request_id = serializers.PrimaryKeyRelatedField(
+        queryset=FundingRequest.objects.all(), allow_null=True, required=True
+    )
 
 
 class ClubTreasurySerializer(serializers.ModelSerializer):

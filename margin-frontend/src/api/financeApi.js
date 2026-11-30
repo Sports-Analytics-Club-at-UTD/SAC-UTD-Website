@@ -139,6 +139,10 @@ export const financeApi = {
       method: 'PATCH',
       body: payload,
     }),
+  deleteFundingRequest: (id) =>
+    apiRequest(`/api/finance/funding-requests/${id}/`, {
+      method: 'DELETE',
+    }),
   downloadUtdBudgetXlsx: async (id, filenameHint = '') => {
     const token = localStorage.getItem('sac_auth_token');
     const res = await fetch(`${BASE_URL}/api/finance/funding-requests/${id}/utd-budget-xlsx/`, {
@@ -184,6 +188,15 @@ export const financeApi = {
     apiRequest(`/api/finance/refund-requests/${id}/status/`, {
       method: 'PATCH',
       body: payload,
+    }),
+  linkRefundRequest: (refundId, fundingRequestId) =>
+    apiRequest(`/api/finance/refund-requests/${refundId}/link/`, {
+      method: 'PATCH',
+      body: { funding_request_id: fundingRequestId },
+    }),
+  deleteRefundRequest: (id) =>
+    apiRequest(`/api/finance/refund-requests/${id}/`, {
+      method: 'DELETE',
     }),
   getAnalytics: (params = {}) => {
     const qs = new URLSearchParams();

@@ -50,7 +50,7 @@ export default function Signup() {
       } else {
         setStatus({ type: 'error', message: data.error || data.detail || 'Failed to create account.' });
       }
-    } catch (err) {
+    } catch {
       setStatus({ type: 'error', message: 'Network error connecting to the backend.' });
     }
   };
@@ -60,7 +60,7 @@ export default function Signup() {
       <main className="portal-container" style={{ paddingTop: '80px', paddingBottom: '80px' }}>
         <div className="card" style={{ textAlign: 'center', maxWidth: '420px' }}>
           <h2 style={{ color: 'var(--green)' }}>Application Received</h2>
-          <p>Your account has been successfully created and is now pending Secretary approval.</p>
+          <p>Your account has been successfully created and is now pending Executive approval.</p>
           <Link to="/" className="btn-primary" style={{ marginTop: '20px' }}>Return to Home</Link>
         </div>
       </main>
@@ -71,7 +71,7 @@ export default function Signup() {
     <main className="portal-container" style={{ paddingTop: '80px', paddingBottom: '80px' }}>
       <div className="card" style={{ maxWidth: '500px' }}>
         <h2>Join the Club</h2>
-        <p>Create your account to access datasets and active models. Note: All new accounts require Secretary approval.</p>
+        <p>Create your account to access datasets and active models. Note: All new accounts require Executive approval.</p>
         
         <form onSubmit={handleSubmit}>
           <div className="form-group">
