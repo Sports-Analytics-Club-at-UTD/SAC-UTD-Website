@@ -14,4 +14,7 @@ urlpatterns = [
     path("members/", views.AllMembersListView.as_view(), name="all-members"),
     path("members/<int:pk>/", views.MemberDetailView.as_view(), name="member-detail"),
     path("members/<int:pk>/role/", views.UserRoleUpdateView.as_view(), name="member-role-update"),
+    path("members/<int:pk>/tags/", views.UserTagsUpdateView.as_view(), name="member-tags-update"),
+    path("members/<int:pk>/delete/", views.UserDeleteView.as_view(), name="member-delete"),
+    path("tags/", views.PermissionTagListView.as_view(), name="permission-tags"),
 ]

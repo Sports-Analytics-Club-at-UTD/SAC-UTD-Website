@@ -1,7 +1,13 @@
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
-from .models import User
+from .models import PermissionTag, User
+
+
+class PermissionTagSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PermissionTag
+        fields = ["slug", "name", "category"]
 
 
 class SignupSerializer(serializers.ModelSerializer):
@@ -34,27 +40,37 @@ class MemberProfileSerializer(serializers.ModelSerializer):
     """
 
     role_display = serializers.CharField(source="get_role_display", read_only=True)
+    tags = serializers.SlugRelatedField(
+        slug_field="slug", many=True, read_only=True
+    )
 
     class Meta:
         model = User
         fields = [
             "id", "username", "email", "first_name", "last_name",
-            "role", "role_display", "is_approved",
+            "role", "role_display", "tags", "is_approved",
             "grade", "major", "interests", "favorite_sport", "favorite_team", "bio",
         ]
-        read_only_fields = ["id", "username", "role", "is_approved"]
+        read_only_fields = ["id", "username", "role", "tags", "is_approved"]
 
 
 class SecretaryUserSerializer(serializers.ModelSerializer):
     """
-    Used on the Secretary Page: full visibility + the two fields the
-    Secretary is actually allowed to change (role, is_approved).
+    Used on the Secretary Page: full visibility + role, tags, and is_approved
+    that the Secretary/Exec is allowed to update.
     """
+
+    tags = serializers.SlugRelatedField(
+        slug_field="slug",
+        queryset=PermissionTag.objects.all(),
+        many=True,
+        required=False,
+    )
 
     class Meta:
         model = User
         fields = [
             "id", "username", "email", "first_name", "last_name",
-            "role", "is_approved", "date_joined",
+            "role", "tags", "is_approved", "date_joined",
         ]
         read_only_fields = ["id", "username", "email", "first_name", "last_name", "date_joined"]

@@ -1,7 +1,5 @@
 from rest_framework.permissions import BasePermission
 
-from .models import Role
-
 
 class IsApprovedUser(BasePermission):
     """Blocks anyone the Secretary hasn't approved yet from using the API."""
@@ -17,33 +15,33 @@ class IsApprovedUser(BasePermission):
 
 
 class IsSecretary(BasePermission):
-    """Only the Secretary (or Exec/superuser) can change roles/approve users."""
+    """Only the Secretary (or Exec/superuser) can change roles/tags/approve users."""
 
     def has_permission(self, request, view):
         user = request.user
         return bool(
             user
             and user.is_authenticated
-            and (user.is_superuser or user.role in (Role.DIRECTOR_SECRETARY, Role.EXEC))
+            and (user.is_exec or user.can_access_team("secretary"))
         )
 
 
 class IsExec(BasePermission):
     def has_permission(self, request, view):
         user = request.user
-        return bool(user and user.is_authenticated and (user.is_superuser or user.role == Role.EXEC))
+        return bool(user and user.is_authenticated and user.is_exec)
 
 
 class IsDirectorOrExec(BasePermission):
     """
     Generic gate for Director Portal pages. Each director sub-page
     (finance, marketing, rnd, events) should further filter to its own
-    director role in the view itself — this just keeps plain members out.
+    team tag/role in the view itself — this just keeps plain members out.
     """
 
     def has_permission(self, request, view):
         user = request.user
-        return bool(user and user.is_authenticated and (user.is_superuser or user.is_director))
+        return bool(user and user.is_authenticated and user.is_director)
 
 
 class IsSelfOrDirectorReadOnly(BasePermission):

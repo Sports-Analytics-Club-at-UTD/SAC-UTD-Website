@@ -18,10 +18,7 @@ class IsRndTeam(permissions.BasePermission):
         return bool(
             user
             and user.is_authenticated
-            and (
-                user.is_superuser
-                or user.role in (Role.DIRECTOR_RND, Role.OFFICER_RND, Role.EXEC)
-            )
+            and user.can_access_team("rnd")
         )
 
 
